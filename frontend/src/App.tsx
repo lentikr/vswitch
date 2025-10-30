@@ -15,7 +15,7 @@ const STRINGS = {
   placeholder: '选择一个版本',
   unknownError: '未知错误',
   title: '版本切换工具',
-  subtitle: '快速在 versions 目录中切换不同的功能版本。',
+  subtitle: '快速在 vswitch.exe 同级 versions 目录中切换不同的功能版本。',
   refresh: '刷新',
   currentLabel: '当前版本',
   notSet: '未设置',
@@ -24,10 +24,10 @@ const STRINGS = {
   switchPrefix: '切换为 ',
   errorNoSelection: '请先选择要切换的版本',
   infoNoVersions:
-    '还没有可用的版本目录，请在项目根目录创建 versions/<version-name> 后刷新。',
+    '还没有可用的版本目录，请在 vswitch.exe 所在目录创建 versions/<version-name> 后刷新。',
   success: '已完成版本切换',
   footer:
-    '默认会在项目根目录寻找 versions 文件夹，并在其中维护 state.json 配置。',
+    '默认会在 vswitch.exe 同级目录寻找 versions 文件夹，并在其中维护 state.json 配置。',
 } as const
 
 const toMessage = (error: unknown) => {

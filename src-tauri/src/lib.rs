@@ -22,10 +22,10 @@ const MSG_PARENT_DIR_MISSING: &str = concat!(
   "\u{65E0}\u{6CD5}\u{5B9A}\u{4F4D}\u{7248}\u{672C}\u{76EE}\u{5F55}\u{7684}",
   "\u{4E0A}\u{7EA7}\u{8DEF}\u{5F84}"
 );
-const MSG_VERSION_NOT_FOUND_PREFIX: &str = concat!(
+const MSG_VERSION_DIR_MISSING_PREFIX: &str = concat!(
   "\u{672A}\u{627E}\u{5230}\u{540D}\u{4E3A}"
 );
-const MSG_VERSION_NOT_FOUND_SUFFIX: &str = concat!(
+const MSG_VERSION_DIR_MISSING_SUFFIX: &str = concat!(
   "\u{7684}\u{7248}\u{672C}\u{76EE}\u{5F55}"
 );
 const MSG_ROOT_UNRESOLVED: &str = concat!(
@@ -78,7 +78,7 @@ fn switch_version(target: String) -> Result<SwitchReport, String> {
   if !versions.contains(&target) {
     return Err(format!(
       "{} `{target}` {}",
-      MSG_VERSION_NOT_FOUND_PREFIX, MSG_VERSION_NOT_FOUND_SUFFIX
+      MSG_VERSION_DIR_MISSING_PREFIX, MSG_VERSION_DIR_MISSING_SUFFIX
     ));
   }
 
@@ -124,9 +124,7 @@ fn resolve_versions_dir() -> Result<PathBuf, String> {
   }
 
   Err(format!(
-    "{} `{}`",
-    MSG_VERSION_NOT_FOUND_PREFIX,
-    candidate.display()
+    "\u{672A}\u{627E}\u{5230} vswitch \u{540C}\u{7EA7}\u{76EE}\u{5F55}\u{4E2D}\u{7684} versions \u{6587}\u{4EF6}\u{5939}"
   ))
 }
 
