@@ -2,23 +2,12 @@
 pub fn run() {
   tauri::Builder::default()
     .invoke_handler(tauri::generate_handler![get_version_state, switch_version])
-    .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
-      Ok(())
-    })
     .run(tauri::generate_context!())
     .expect("error while running tauri application");
 }
 
 use serde::{Deserialize, Serialize};
 use std::{
-  collections::HashSet,
   fs,
   path::{Path, PathBuf},
 };
@@ -26,8 +15,6 @@ use walkdir::WalkDir;
 
 const VERSIONS_DIR: &str = "versions";
 const CONFIG_FILE: &str = "state.json";
-const SEARCH_DEPTH: usize = 6;
-
 const MSG_TARGET_REQUIRED: &str = concat!(
   "\u{76EE}\u{6807}\u{7248}\u{672C}\u{540D}\u{79F0}\u{4E0D}\u{80FD}\u{4E3A}\u{7A7A}"
 );
@@ -59,8 +46,6 @@ struct VersionState {
 #[derive(Debug, Serialize)]
 struct SwitchReport {
   state: VersionState,
-  moved: Vec<String>,
-  copied: Vec<String>,
 }
 
 #[tauri::command]
@@ -104,20 +89,17 @@ fn switch_version(target: String) -> Result<SwitchReport, String> {
         current: current_opt,
         versions,
       },
-      moved: Vec::new(),
-      copied: Vec::new(),
     });
   }
 
-  let mut moved = Vec::new();
   if let Some(current) = current_opt.as_deref() {
     let current_path = versions_dir.join(current);
     if current_path.is_dir() {
-      moved = move_active_files_back(&root, &current_path)?;
+      move_active_items_back(&root, &current_path)?;
     }
   }
 
-  let copied = copy_version_into_root(&root, &versions_dir.join(&target))?;
+  copy_version_into_root(&root, &versions_dir.join(&target))?;
 
   write_config(&versions_dir, Some(&target))?;
 
@@ -126,52 +108,26 @@ fn switch_version(target: String) -> Result<SwitchReport, String> {
       current: Some(target),
       versions,
     },
-    moved,
-    copied,
   })
 }
 
 fn resolve_versions_dir() -> Result<PathBuf, String> {
-  let mut candidates = Vec::new();
-  if let Ok(cwd) = std::env::current_dir() {
-    candidates.push(cwd);
-  }
-  if let Ok(exe) = std::env::current_exe() {
-    if let Some(dir) = exe.parent() {
-      candidates.push(dir.to_path_buf());
-    }
+  let exe_dir = std::env::current_exe()
+    .map_err(|e| e.to_string())?
+    .parent()
+    .ok_or_else(|| MSG_ROOT_UNRESOLVED.to_string())?
+    .to_path_buf();
+
+  let candidate = exe_dir.join(VERSIONS_DIR);
+  if candidate.is_dir() {
+    return Ok(candidate);
   }
 
-  let mut visited = HashSet::new();
-  for origin in candidates {
-    let mut dir = origin;
-    for _ in 0..SEARCH_DEPTH {
-      if !visited.insert(dir.clone()) {
-        break;
-      }
-      let candidate = dir.join(VERSIONS_DIR);
-      if candidate.is_dir() {
-        return Ok(candidate);
-      }
-      if !dir.pop() {
-        break;
-      }
-    }
-  }
-
-  let mut base = std::env::current_dir().map_err(|e| e.to_string())?;
-  if matches!(
-    base.file_name().and_then(|n| n.to_str()),
-    Some("src-tauri" | "frontend")
-  ) {
-    base
-      .pop()
-      .then_some(())
-      .ok_or_else(|| MSG_ROOT_UNRESOLVED.to_string())?;
-  }
-  let versions = base.join(VERSIONS_DIR);
-  fs::create_dir_all(&versions).map_err(|e| e.to_string())?;
-  Ok(versions)
+  Err(format!(
+    "{} `{}`",
+    MSG_VERSION_NOT_FOUND_PREFIX,
+    candidate.display()
+  ))
 }
 
 fn list_versions(versions_dir: &Path) -> Result<Vec<String>, String> {
@@ -216,7 +172,7 @@ fn write_config(versions_dir: &Path, current: Option<&str>) -> Result<(), String
   fs::write(versions_dir.join(CONFIG_FILE), json).map_err(|e| e.to_string())
 }
 
-fn move_active_files_back(root: &Path, version_dir: &Path) -> Result<Vec<String>, String> {
+fn move_active_items_back(root: &Path, version_dir: &Path) -> Result<(), String> {
   use std::collections::BTreeSet;
 
   let files = collect_version_files(version_dir)?;
@@ -230,8 +186,6 @@ fn move_active_files_back(root: &Path, version_dir: &Path) -> Result<Vec<String>
       top_entries.insert(entry);
     }
   }
-
-  let mut moved = Vec::new();
 
   for entry in top_entries {
     let src = root.join(&entry);
@@ -251,21 +205,25 @@ fn move_active_files_back(root: &Path, version_dir: &Path) -> Result<Vec<String>
       }
     }
 
-    let is_dir = src.is_dir();
     fs::rename(&src, &dest).map_err(|e| e.to_string())?;
-
-    let mut label = rel_to_string(&entry);
-    if is_dir {
-      label.push('/');
-    }
-    moved.push(label);
   }
 
-  Ok(moved)
+  Ok(())
 }
 
-fn copy_version_into_root(root: &Path, version_dir: &Path) -> Result<Vec<String>, String> {
-  let mut copied = Vec::new();
+fn copy_version_into_root(root: &Path, version_dir: &Path) -> Result<(), String> {
+  for relative in collect_version_dirs(version_dir)? {
+    let dest_dir = root.join(&relative);
+    if dest_dir.exists() {
+      if dest_dir.is_dir() {
+        fs::remove_dir_all(&dest_dir).map_err(|e| e.to_string())?;
+      } else {
+        fs::remove_file(&dest_dir).map_err(|e| e.to_string())?;
+      }
+    }
+    fs::create_dir_all(&dest_dir).map_err(|e| e.to_string())?;
+  }
+
   for relative in collect_version_files(version_dir)? {
     let src = version_dir.join(&relative);
     let dest = root.join(&relative);
@@ -282,9 +240,8 @@ fn copy_version_into_root(root: &Path, version_dir: &Path) -> Result<Vec<String>
     fs::copy(&src, &dest)
       .map_err(|e| e.to_string())
       .map(|_| ())?;
-    copied.push(rel_to_string(&relative));
   }
-  Ok(copied)
+  Ok(())
 }
 
 fn collect_version_files(version_dir: &Path) -> Result<Vec<PathBuf>, String> {
@@ -309,14 +266,6 @@ fn collect_version_files(version_dir: &Path) -> Result<Vec<PathBuf>, String> {
   Ok(files)
 }
 
-fn rel_to_string(path: &Path) -> String {
-  path
-    .components()
-    .map(|component| component.as_os_str().to_string_lossy())
-    .collect::<Vec<_>>()
-    .join("/")
-}
-
 fn collect_version_dirs(version_dir: &Path) -> Result<Vec<PathBuf>, String> {
   if !version_dir.exists() {
     return Ok(Vec::new());
@@ -337,6 +286,14 @@ fn collect_version_dirs(version_dir: &Path) -> Result<Vec<PathBuf>, String> {
       dirs.push(rel);
     }
   }
+
+  dirs.sort_by(|a, b| {
+    let depth_a = a.components().count();
+    let depth_b = b.components().count();
+    depth_a
+      .cmp(&depth_b)
+      .then_with(|| a.as_os_str().cmp(b.as_os_str()))
+  });
 
   Ok(dirs)
 }

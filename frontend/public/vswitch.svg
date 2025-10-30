@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="vswitch-gradient" x1="0%" x2="100%" y1="0%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#vswitch-gradient)" />
+  <path
+    d="M74 64h32l22 75 22-75h32l-44 128h-20z"
+    fill="#ffffff"
+    fill-rule="evenodd"
+  />
+  <path
+    d="M196 178c0-11-9-20-20-20s-20 9-20 20 9 20 20 20 20-9 20-20z"
+    fill="#e0f2fe"
+  />
+</svg>

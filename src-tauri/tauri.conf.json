@@ -1,18 +1,18 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "vswither",
+  "productName": "vswitch",
   "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "identifier": "com.vswitch.tool",
   "build": {
     "frontendDist": "../frontend/dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "npm --prefix frontend run dev -- --host",
-    "beforeBuildCommand": "npm --prefix frontend run build"
+    "beforeDevCommand": "npm --prefix ../frontend run dev -- --host",
+    "beforeBuildCommand": "npm --prefix ../frontend run build"
   },
   "app": {
     "windows": [
       {
-        "title": "Version Switcher",
+        "title": "vswitch",
         "width": 800,
         "height": 600,
         "resizable": true,

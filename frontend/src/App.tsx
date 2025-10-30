@@ -129,7 +129,11 @@ function App() {
           <select
             id="version-select"
             value={selection}
-            onChange={(event) => setSelection(event.target.value)}
+            onChange={(event) => {
+              setSelection(event.target.value)
+              setSuccess(false)
+              setError(null)
+            }}
             disabled={loading || selectableVersions.length === 0}
           >
             <option value="" disabled>
